@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Home — Dashboard Portal{% endblock %}
+
+{% block content %}
+<h1>Uploaded files</h1>
+
+{% if uploads %}
+  <ul class="upload-list">
+    {% for u in uploads %}
+      <li>
+        <a href="/preview/{{ u.id }}">{{ u.filename }}</a>
+        <span class="muted">— uploaded {{ u.uploaded_at }}</span>
+      </li>
+    {% endfor %}
+  </ul>
+{% else %}
+  <p class="muted">No files uploaded yet.</p>
+{% endif %}
+
+<p><a class="btn" href="/upload">Upload an Excel file</a></p>
+{% endblock %}

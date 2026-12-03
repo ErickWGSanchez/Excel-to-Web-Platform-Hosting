@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+{% block title %}Preview: {{ upload.filename }}{% endblock %}
+
+{% block content %}
+<header class="preview-header">
+  <h1>{{ upload.filename }}</h1>
+  <p class="muted">
+    Extracted {{ extraction.charts|length }} chart(s) and {{ extraction.tables|length }} table(s).
+    {% if extraction.warnings %}<span class="warning">{{ extraction.warnings|length }} warning(s).</span>{% endif %}
+  </p>
+</header>
+
+{% if extraction.warnings %}
+<details class="warnings">
+  <summary>Show warnings</summary>
+  <ul>
+    {% for w in extraction.warnings %}<li>{{ w }}</li>{% endfor %}
+  </ul>
+</details>
+{% endif %}
+
+<section>
+  <h2>Charts</h2>
+  {% if extraction.charts %}
+    <div class="grid">
+      {% for c in extraction.charts %}
+      <div class="card">
+        <h3>{{ c.title }}</h3>
+        <p class="card-meta">
+          {{ c.type }} chart
+          {% if c.source_pivot %}· from pivot <code>{{ c.source_pivot }}</code>{% endif %}
+          · <code>{{ c.source_sheet }}!{{ c.source_range }}</code>
+        </p>
+        <div id="plot-{{ c.id }}" class="plot"></div>
+      </div>
+      {% endfor %}
+    </div>
+  {% else %}
+    <p class="muted">No charts found.</p>
+  {% endif %}
+</section>
+
+<section>
+  <h2>Tables</h2>
+  {% if extraction.tables %}
+    <div class="grid">
+      {% for t in extraction.tables %}
+      <div class="card">
+        <h3>{{ t.title }}</h3>
+        <p class="card-meta">
+          {{ t.rows|length }} row(s) · <code>{{ t.source_sheet }}!{{ t.source_range }}</code>
+          {% if t.source_pivot %}· pivot <code>{{ t.source_pivot }}</code>{% endif %}
+        </p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>{% for col in t.columns %}<th>{{ col }}</th>{% endfor %}</tr>
+            </thead>
+            <tbody>
+              {% for row in t.rows %}
+              <tr>
+                {% for cell in row %}
+                  <td>{{ "" if cell is none else cell }}</td>
+                {% endfor %}
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  {% else %}
+    <p class="muted">No tables found.</p>
+  {% endif %}
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  // Pass the extracted chart data from Python -> the browser as JSON,
+  // then let Plotly draw each chart.
+  const charts = {{ extraction.charts | tojson }};
+
+  function renderChart(c) {
+    const container = document.getElementById('plot-' + c.id);
+    if (!container) return;
+
+    let trace;
+    if (c.type === 'pie') {
+      trace = { type: 'pie', labels: c.labels, values: c.values, name: c.series_name };
+    } else if (c.type === 'line') {
+      trace = { type: 'scatter', mode: 'lines+markers', x: c.labels, y: c.values, name: c.series_name };
+    } else if (c.type === 'scatter') {
+      trace = { type: 'scatter', mode: 'markers', x: c.labels, y: c.values, name: c.series_name };
+    } else if (c.type === 'area') {
+      trace = { type: 'scatter', mode: 'lines', fill: 'tozeroy', x: c.labels, y: c.values, name: c.series_name };
+    } else {
+      // bar (default)
+      trace = { type: 'bar', x: c.labels, y: c.values, name: c.series_name };
+    }
+
+    const layout = {
+      margin: { t: 20, r: 10, b: 80, l: 60 },
+      height: 320,
+      xaxis: { tickangle: -30 },
+      showlegend: false,
+    };
+    const config = { responsive: true, displayModeBar: false };
+    Plotly.newPlot(container, [trace], layout, config);
+  }
+
+  charts.forEach(renderChart);
+</script>
+{% endblock %}
